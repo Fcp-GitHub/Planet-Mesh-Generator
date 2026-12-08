@@ -108,10 +108,10 @@ if old_handler is not None:
 # Add UI grid drawer function callback, but only once
 if (not bpy.app.background) and (_DRAW_CALLBACK is None):
     DRAW_CALLBACK = bpy.types.SpaceView3D.draw_handler_add(
-        callback    = draw_volume_boundaries, 
-        args        = (), 
-        region_type = "WINDOW", 
-        draw_type   = "POST_VIEW",
+        draw_volume_boundaries, 
+        (), 
+        "WINDOW", 
+        "POST_VIEW",
     )
 
     # This is for the driver script in the `.blend` file
