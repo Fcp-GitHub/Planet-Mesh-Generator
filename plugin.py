@@ -126,7 +126,7 @@ volcano_spec.loader.exec_module(volcano)
 
 # Generate volcano positions
 volcano_centers = volcano.generate_centers(
-    count=6,
+    count=3,
     seed=42
 )
 
@@ -153,7 +153,33 @@ craters = crater.generate_craters(
     seed=123
 )
 
-# Combine geological height fields
+#Load valley module
+valley_path = Path(bpy.data.filepath).parent / "valley.py"
+
+valley_spec = importlib.util.spec_from_file_location(
+    "valley", valley_path
+)
+
+valley = importlib.util.module_from_spec(valley_spec)
+valley_spec.loader.exec_module(valley)
+
+#Generate valley paths
+valley_centers = volcano.generate_centers(
+    count=3,
+    seed=321
+)
+
+valley_paths = valley.generate_paths(
+    valley_centers,
+    length=1.8,
+    curvature=0.23,
+    samples=192,
+    seed=321
+)
+
+valley_tree = valley.build_tree(valley_paths)
+
+#Combine geological height fields
 def geological_height(direction):
     volcano_h = volcano.volcano_field(
         direction,
@@ -172,7 +198,14 @@ def geological_height(direction):
         rim_width=0.35
     )
 
-    return volcano_h + crater_h
+    valley_h = valley.valley_field(
+        direction,
+        valley_tree,
+        width=0.13,
+        depth=0.12
+    )
+
+    return volcano_h + crater_h + valley_h
 
 heightmap.apply_heightmap(
     planet.data,
