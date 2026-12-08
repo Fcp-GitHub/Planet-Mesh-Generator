@@ -126,9 +126,53 @@ volcano_spec.loader.exec_module(volcano)
 
 # Generate volcano positions
 volcano_centers = volcano.generate_centers(
-    count=3,
+    count=6,
     seed=42
 )
+
+# Load crater module
+crater_path = Path(bpy.data.filepath).parent / "crater.py"
+
+crater_spec = importlib.util.spec_from_file_location(
+    "crater", crater_path
+)
+
+crater = importlib.util.module_from_spec(crater_spec)
+crater_spec.loader.exec_module(crater)
+
+# Generate crater positions and sizes
+crater_centers = volcano.generate_centers(
+    count=12,
+    seed=123
+)
+
+craters = crater.generate_craters(
+    crater_centers,
+    min_radius=0.08,
+    max_radius=0.30,
+    seed=123
+)
+
+# Combine geological height fields
+def geological_height(direction):
+    volcano_h = volcano.volcano_field(
+        direction,
+        volcano_centers,
+        width=0.45,
+        height=0.60,
+        crater_depth=0.55,
+        crater_width=0.23
+    )
+
+    crater_h = crater.crater_field(
+        direction,
+        craters,
+        depth=0.45,
+        rim_height=0.18,
+        rim_width=0.35
+    )
+
+    return volcano_h + crater_h
 
 heightmap.apply_heightmap(
     planet.data,
@@ -139,14 +183,7 @@ heightmap.apply_heightmap(
     persistence=0.5,
     lacunarity=2.0,
     seed=42,
-    feature_height=lambda direction: volcano.volcano_field(
-        direction,
-        volcano_centers,
-        width=0.45,
-        height=0.60,
-        crater_depth=0.55,
-        crater_width=0.23
-    )
+    feature_height=geological_height
 )
 
 # Draw UI grid only once
