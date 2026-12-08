@@ -12,7 +12,6 @@ import importlib.util
 
 """ Constants """
 
-RADIUS = 1
 RAD_PERC = 20   #TODO: get the wireframe to adjust (RAD_PERC bigger than sphere)
 _CALLBACK_STR = "_volume_boundaries_draw_handler"
 _DRAW_CALLBACK = None
@@ -94,130 +93,44 @@ def draw_volume_boundaries():
 
 
 """ Main script """
+#Load terrain generation
+terrain_path = Path(bpy.data.filepath).parent / "terrain.py"
 
-# Generate icosphere
-bpy.ops.mesh.primitive_ico_sphere_add(
-    subdivisions = 7, 
-    radius       = RADIUS,
+terrain_spec = importlib.util.spec_from_file_location(
+    "terrain", terrain_path
 )
 
-#Load heightmap module
-heightmap_path = Path(bpy.data.filepath).parent / "heightmap.py"
+terrain = importlib.util.module_from_spec(terrain_spec)
+terrain_spec.loader.exec_module(terrain)
 
-spec = importlib.util.spec_from_file_location(
-    "heightmap", heightmap_path
-)
+settings = terrain.DEFAULT_SETTINGS.copy()
+terrain.validate_settings(settings)
 
-heightmap = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(heightmap)
+if bpy.context.mode != "OBJECT":
+    raise RuntimeError("Switch to Object Mode before generating terrain")
 
-#Generate planetary terrain
-planet = bpy.context.active_object
+#Reuse the planet mesh
+planet = bpy.data.objects.get("Planet")
 
-# Load volcano module
-volcano_path = Path(bpy.data.filepath).parent / "volcano.py"
-
-volcano_spec = importlib.util.spec_from_file_location(
-    "volcano", volcano_path
-)
-
-volcano = importlib.util.module_from_spec(volcano_spec)
-volcano_spec.loader.exec_module(volcano)
-
-# Generate volcano positions
-volcano_centers = volcano.generate_centers(
-    count=3,
-    seed=42
-)
-
-# Load crater module
-crater_path = Path(bpy.data.filepath).parent / "crater.py"
-
-crater_spec = importlib.util.spec_from_file_location(
-    "crater", crater_path
-)
-
-crater = importlib.util.module_from_spec(crater_spec)
-crater_spec.loader.exec_module(crater)
-
-# Generate crater positions and sizes
-crater_centers = volcano.generate_centers(
-    count=12,
-    seed=123
-)
-
-craters = crater.generate_craters(
-    crater_centers,
-    min_radius=0.08,
-    max_radius=0.30,
-    seed=123
-)
-
-#Load valley module
-valley_path = Path(bpy.data.filepath).parent / "valley.py"
-
-valley_spec = importlib.util.spec_from_file_location(
-    "valley", valley_path
-)
-
-valley = importlib.util.module_from_spec(valley_spec)
-valley_spec.loader.exec_module(valley)
-
-#Generate valley paths
-valley_centers = volcano.generate_centers(
-    count=3,
-    seed=321
-)
-
-valley_paths = valley.generate_paths(
-    valley_centers,
-    length=1.8,
-    curvature=0.23,
-    samples=192,
-    seed=321
-)
-
-valley_tree = valley.build_tree(valley_paths)
-
-#Combine geological height fields
-def geological_height(direction):
-    volcano_h = volcano.volcano_field(
-        direction,
-        volcano_centers,
-        width=0.45,
-        height=0.60,
-        crater_depth=0.55,
-        crater_width=0.23
+if planet is None:
+    bpy.ops.mesh.primitive_ico_sphere_add(
+        subdivisions=7,
+        radius=settings["radius"],
+        location=(0, 0, 0)
     )
 
-    crater_h = crater.crater_field(
-        direction,
-        craters,
-        depth=0.45,
-        rim_height=0.18,
-        rim_width=0.35
-    )
+    planet = bpy.context.active_object
+    planet.name = "Planet"
 
-    valley_h = valley.valley_field(
-        direction,
-        valley_tree,
-        width=0.13,
-        depth=0.12
-    )
+elif bpy.context.scene.objects.get("Planet") is None:
+    raise ValueError("Planet belongs to another scene")
 
-    return volcano_h + crater_h + valley_h
-
-heightmap.apply_heightmap(
-    planet.data,
-    radius=RADIUS,
-    amplitude=0.12,
-    scale=2.0,
-    octaves=3,
-    persistence=0.5,
-    lacunarity=2.0,
-    seed=42,
-    feature_height=geological_height
+terrain_data = terrain.regenerate_planet(
+    planet,
+    settings
 )
+
+bpy.app.driver_namespace["planet_terrain_data"] = terrain_data
 
 # Draw UI grid only once
 #TODO: can this section be improved?
