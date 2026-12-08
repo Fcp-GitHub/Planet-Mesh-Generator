@@ -6,6 +6,8 @@ import bpy
 import gpu, blf
 from gpu_extras.batch import batch_for_shader
 from mathutils import Vector
+from pathlib import Path
+import importlib.util
 
 
 """ Constants """
@@ -97,6 +99,30 @@ def draw_volume_boundaries():
 bpy.ops.mesh.primitive_ico_sphere_add(
     subdivisions = 7, 
     radius       = RADIUS,
+)
+
+#Load heightmap module
+heightmap_path = Path(bpy.data.filepath).parent / "heightmap.py"
+
+spec = importlib.util.spec_from_file_location(
+    "heightmap", heightmap_path
+)
+
+heightmap = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(heightmap)
+
+#Generate planetary terrain
+planet = bpy.context.active_object
+
+heightmap.apply_heightmap(
+    planet.data,
+    radius=RADIUS,
+    amplitude=0.2,
+    scale=2.0,
+    octaves=5,
+    persistence=0.5,
+    lacunarity=2.0,
+    seed=42
 )
 
 # Draw UI grid only once
