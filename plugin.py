@@ -114,15 +114,39 @@ spec.loader.exec_module(heightmap)
 #Generate planetary terrain
 planet = bpy.context.active_object
 
+# Load volcano module
+volcano_path = Path(bpy.data.filepath).parent / "volcano.py"
+
+volcano_spec = importlib.util.spec_from_file_location(
+    "volcano", volcano_path
+)
+
+volcano = importlib.util.module_from_spec(volcano_spec)
+volcano_spec.loader.exec_module(volcano)
+
+# Generate volcano positions
+volcano_centers = volcano.generate_centers(
+    count=3,
+    seed=42
+)
+
 heightmap.apply_heightmap(
     planet.data,
     radius=RADIUS,
-    amplitude=0.2,
+    amplitude=0.12,
     scale=2.0,
-    octaves=5,
+    octaves=3,
     persistence=0.5,
     lacunarity=2.0,
-    seed=42
+    seed=42,
+    feature_height=lambda direction: volcano.volcano_field(
+        direction,
+        volcano_centers,
+        width=0.45,
+        height=0.60,
+        crater_depth=0.55,
+        crater_width=0.23
+    )
 )
 
 # Draw UI grid only once

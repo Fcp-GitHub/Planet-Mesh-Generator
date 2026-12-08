@@ -36,7 +36,8 @@ def apply_heightmap(
     octaves=5,
     persistence=0.5,
     lacunarity=2.0,
-    seed=42
+    seed=42,
+    feature_height=None
 ):
     # Offset the noise based on the seed
     rng = Random(seed)
@@ -79,6 +80,10 @@ def apply_heightmap(
             h = 0.5
 
         displacement = amplitude * (h - 0.5)
+
+        #Add Geological featuers
+        if feature_height is not None:
+            displacement += feature_height(directions[i]) 
 
         # Displace along the radial direction
         vertex.co = directions[i] * (radius + displacement)
