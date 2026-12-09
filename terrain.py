@@ -34,23 +34,23 @@ DEFAULT_SETTINGS = {
     #Base terrain
     "radius": 1.0,
     "seed": 42,
-    "amplitude": 0.12,
-    "scale": 2.0,
-    "octaves": 3,
-    "persistence": 0.5,
+    "amplitude": 0.08,
+    "scale": 1.5,
+    "octaves": 5,
+    "persistence": 0.7,
     "lacunarity": 2.0,
 
     
 
     #Volcanoes
-    "volcano_count": 3,
+    "volcano_count": 4,
     "volcano_width": 0.45,
     "volcano_height": 0.60,
     "volcano_crater_depth": 0.55,
     "volcano_crater_width": 0.23,
 
     #Impact craters
-    "crater_count": 12,
+    "crater_count": 5,
     "crater_min_radius": 0.08,
     "crater_max_radius": 0.30,
     "crater_depth": 0.45,
@@ -216,7 +216,7 @@ def regenerate_planet(planet, settings):
             depth=s["valley_depth"]
         )
 
-        return volcano_h + crater_h + valley_h
+        return volcano_h + crater_h #+ valley_h
 
     directions, elevations = heightmap.apply_heightmap(
         mesh=planet.data,
@@ -230,22 +230,28 @@ def regenerate_planet(planet, settings):
         feature_height=geological_height
     )
 
-    # Add materials based on height levels
-    bpy.ops.object.editmode_toggle()
-    bm = bmesh.from_edit_mesh(planet.data)
+    # Add materials based on features
+    #bpy.ops.object.editmode_toggle()
+    #bm = bmesh.from_edit_mesh(planet.data)
 
-    material.get_height_based_materials(
-        mesh = bm, 
-        active_object = bpy.context.active_object, 
-        boundaries = [min(elevations), max(elevations)],
-        base_radius = s["radius"]
-    )
+    #material.get_height_based_materials(
+    #    mesh = bm, 
+    #    active_object = bpy.context.active_object, 
+    #    boundaries = [min(elevations), max(elevations)],
+    #    base_radius = s["radius"]
+    #)
 
-    bpy.ops.object.editmode_toggle()
-
-    #volcano_field = volcano.get_field(directions, volcano_centers, s["volcano_width"], s["volcano_crater_depth"], s["volcano_crater_width"])
+    volcano_field = volcano.get_field(directions, volcano_centers, s["volcano_width"], s["volcano_crater_depth"], s["volcano_crater_width"])
     #crater_field = crater.get_field(directions, craters, s["crater_depth"], s["crater_rim_height"], s["crater_rim_width"])
     #valley_field = valley.get_field(directions, valley_tree, s["valley_width"], s["valley_depth"])
+
+    material.get_feature_based_material(
+        planet = planet,
+        feature_field = volcano_field,
+    )
+
+    #bpy.ops.object.editmode_toggle()
+
 
     return {
         "settings": s,

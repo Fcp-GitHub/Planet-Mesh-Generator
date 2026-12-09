@@ -3,6 +3,7 @@ volcano.py: Procedural volcano generation.
 """
 
 from math import exp
+from random import Random
 
 
 # Calculate the height contribution of a volcano
@@ -43,14 +44,16 @@ def volcano_field(
 ):
     total = 0.0
 
+    rng = Random(81)
+
     for center in centers:
         total += volcano_height(
             direction,
             center,
-            width,
-            height,
-            crater_depth,
-            crater_width
+            width + rng.uniform(-0.3, 0.3),
+            height + rng.uniform(-0.3, 0.3),
+            crater_depth + rng.uniform(0.0, 0.15),
+            crater_width + rng.uniform(0.0, 0.05)
         )
 
     return total

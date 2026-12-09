@@ -68,12 +68,14 @@ def get_height_based_materials(
 
 # Material based on feature
 def get_feature_based_material(
-    mesh,
+    planet,
     feature_field,
 ): 
 
     # Toggle edit mode ON
     bpy.ops.object.editmode_toggle()
+
+    mesh = bmesh.from_edit_mesh(planet.data)
 
     """
     for i, v in enumerate(mesh.verts):
@@ -83,22 +85,25 @@ def get_feature_based_material(
 
     # Material index
     # This ensures that the parameter is unique
-    .mat_id = 0
+    get_feature_based_material.mat_id = 0
 
     # Create new material
     #TODO: add a naming parameter/feature
-    mat = bpy.data.materials.new(name = f"mat_feature")
+    mat_feature = bpy.data.materials.new(name = f"mat_feature")
 
-    print(f"Created new material: {mat.name}")
+    print(f"Created new material: {mat_feature.name}")
+
+    # Get active object
+    active_object = bpy.context.active_object
 
     # Append new material to the active object's materials list
-    active_object.data.materials.append(mat)
+    active_object.data.materials.append(mat_feature)
     
     # Set active material
-    active_object.active_material_index = .mat_id
+    active_object.active_material_index = get_feature_based_material.mat_id
 
     # Update material ID for next call
-    .mat_id += 1
+    get_feature_based_material.mat_id += 1
 
     # Get vertices in the field
     for i, v in enumerate(mesh.verts):
@@ -111,6 +116,26 @@ def get_feature_based_material(
     mesh.select_mode = {"VERT", "EDGE", "FACE"}
     mesh.select_flush_mode()
     bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+
+    # Assign material to selected faces
+    bpy.ops.object.material_slot_assign()
+
+    # Inverse selection
+    bpy.ops.mesh.select_all(action = "INVERT")
+
+    # Assign material to the rest of the planet
+    mat_base = bpy.data.materials.new(name = f"mat_base")
+
+    print(f"Created new material: {mat_base.name}")
+
+    # Append new material to the active object's materials list
+    active_object.data.materials.append(mat_base)
+
+    # Set active material
+    active_object.active_material_index = get_feature_based_material.mat_id
+
+    # Update material ID for next call
+    get_feature_based_material.mat_id += 1
 
     # Assign material to selected faces
     bpy.ops.object.material_slot_assign()
