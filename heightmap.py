@@ -149,3 +149,5 @@ def apply_heightmap(
         elevations
     )
     mesh.update()
+
+    return directions, elevations

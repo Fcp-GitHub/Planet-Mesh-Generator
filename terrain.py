@@ -2,9 +2,15 @@
 terrain.py: Central terrain settings and geological generation.
 """
 
-from pathlib import Path
-from math import isfinite
 import importlib.util
+from pathlib import Path
+
+import bpy
+import bmesh
+
+from math import sin, cos, sqrt, pi, exp, isfinite
+from random import Random
+from mathutils import Vector
 
 
 #Load the terrain modules
@@ -22,6 +28,7 @@ heightmap = load_module("heightmap")
 volcano = load_module("volcano")
 crater = load_module("crater")
 valley = load_module("valley")
+material = load_module("material")
 
 DEFAULT_SETTINGS = {
     #Base terrain
@@ -32,6 +39,8 @@ DEFAULT_SETTINGS = {
     "octaves": 3,
     "persistence": 0.5,
     "lacunarity": 2.0,
+
+    
 
     #Volcanoes
     "volcano_count": 3,
@@ -106,6 +115,29 @@ def validate_settings(s):
     if s["crater_min_radius"] > s["crater_max_radius"]:
         raise ValueError("Invalid crater radius range")
 
+
+# Generate random positions on the planet
+def generate_centers(count, seed):
+    rng = Random(seed)
+    centers = []
+
+    for i in range(count):
+        z = rng.uniform(-1.0, 1.0)
+        theta = rng.uniform(0.0, 2.0 * pi)
+
+        r = sqrt(1.0 - z * z)
+
+        center = Vector((
+            r * cos(theta),
+            r * sin(theta),
+            z
+        ))
+
+        centers.append(center)
+
+    return centers
+
+
 def regenerate_planet(planet, settings):
     s = settings.copy()
     validate_settings(s)
@@ -122,17 +154,18 @@ def regenerate_planet(planet, settings):
     seed = s["seed"]
 
     #Generate volcanoes
-    volcano_centers = volcano.generate_centers(
+    volcano_centers = generate_centers(
         count=s["volcano_count"],
         seed=seed
     )
 
-    #Generate impact craters
-    crater_centers = volcano.generate_centers(
+    #Generate centers' positions for the impact craters
+    crater_centers = generate_centers(
         count=s["crater_count"],
         seed=seed + 81
     )
 
+    # Generate impact craters from given centers' positions
     craters = crater.generate_craters(
         crater_centers,
         min_radius=s["crater_min_radius"],
@@ -140,12 +173,13 @@ def regenerate_planet(planet, settings):
         seed=seed + 81
     )
 
-    #Generate valley paths
-    valley_centers = volcano.generate_centers(
+    #Generate centers' positions for the valley paths
+    valley_centers = generate_centers(
         count=s["valley_count"],
         seed=seed + 279
     )
 
+    # Generate valley paths from given centers' positions
     valley_paths = valley.generate_paths(
         valley_centers,
         length=s["valley_length"],
@@ -184,8 +218,8 @@ def regenerate_planet(planet, settings):
 
         return volcano_h + crater_h + valley_h
 
-    heightmap.apply_heightmap(
-        planet.data,
+    directions, elevations = heightmap.apply_heightmap(
+        mesh=planet.data,
         radius=s["radius"],
         amplitude=s["amplitude"],
         scale=s["scale"],
@@ -195,6 +229,23 @@ def regenerate_planet(planet, settings):
         seed=seed,
         feature_height=geological_height
     )
+
+    # Add materials based on height levels
+    bpy.ops.object.editmode_toggle()
+    bm = bmesh.from_edit_mesh(planet.data)
+
+    material.get_height_based_materials(
+        mesh = bm, 
+        active_object = bpy.context.active_object, 
+        boundaries = [min(elevations), max(elevations)],
+        base_radius = s["radius"]
+    )
+
+    bpy.ops.object.editmode_toggle()
+
+    #volcano_field = volcano.get_field(directions, volcano_centers, s["volcano_width"], s["volcano_crater_depth"], s["volcano_crater_width"])
+    #crater_field = crater.get_field(directions, craters, s["crater_depth"], s["crater_rim_height"], s["crater_rim_width"])
+    #valley_field = valley.get_field(directions, valley_tree, s["valley_width"], s["valley_depth"])
 
     return {
         "settings": s,

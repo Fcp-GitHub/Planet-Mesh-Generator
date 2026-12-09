@@ -86,3 +86,22 @@ def valley_field(direction, tree, width=0.09, depth=0.15):
     falloff = t * t * (3.0 - 2.0 * t)
 
     return -depth * (1.0 - falloff)
+
+
+def get_field(
+    directions,
+    tree,
+    width = 0.09,
+    depth = 0.15,
+):
+    field = []
+
+    for direction in directions:
+        field.append(valley_field(
+            direction,
+            tree,
+            width,
+            depth,
+        ))
+
+    return field

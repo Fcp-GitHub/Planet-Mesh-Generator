@@ -66,3 +66,23 @@ def crater_field(
         )
 
     return total
+
+def get_field(
+    directions,
+    craters,
+    depth = 0.35,
+    rim_height = 0.12,
+    rim_width = 0.45,
+):
+    field = []
+
+    for direction in directions:
+        field.append(crater_field(
+            direction,
+            craters,
+            depth,
+            rim_height,
+            rim_width,
+        ))
+
+    return field 

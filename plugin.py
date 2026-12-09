@@ -110,10 +110,10 @@ if bpy.context.mode != "OBJECT":
     raise RuntimeError("Switch to Object Mode before generating terrain")
 
 #Reuse the planet mesh
-planet = bpy.data.objects.get("Planet")
+planet = bpy.context.active_object #bpy.data.objects.get("Planet")
 
 if planet is None:
-    bpy.ops.mesh.primitive_ico_sphere_add(
+    planet = bpy.ops.mesh.primitive_ico_sphere_add(
         subdivisions=7,
         radius=settings["radius"],
         location=(0, 0, 0)

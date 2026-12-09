@@ -2,31 +2,7 @@
 volcano.py: Procedural volcano generation.
 """
 
-from math import sin, cos, sqrt, pi, exp
-from random import Random
-from mathutils import Vector
-
-
-# Generate random positions on the planet
-def generate_centers(count, seed):
-    rng = Random(seed)
-    centers = []
-
-    for i in range(count):
-        z = rng.uniform(-1.0, 1.0)
-        theta = rng.uniform(0.0, 2.0 * pi)
-
-        r = sqrt(1.0 - z * z)
-
-        center = Vector((
-            r * cos(theta),
-            r * sin(theta),
-            z
-        ))
-
-        centers.append(center)
-
-    return centers
+from math import exp
 
 
 # Calculate the height contribution of a volcano
@@ -78,3 +54,21 @@ def volcano_field(
         )
 
     return total
+
+# Get volcano field as a 3d array
+def get_field(
+    directions,
+    centers,
+    width = 0.38,
+    height = 0.3,
+    crater_depth = 0.25,
+    crater_width = 0.2,
+):
+    field = []
+
+    for direction in directions:
+        field.append(
+            volcano_field(direction, centers, width, height, crater_depth, crater_width)
+        )
+
+    return field
