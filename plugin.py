@@ -91,68 +91,84 @@ def draw_volume_boundaries():
 
 #draw_volume_boundaries
 
+def load_module(name):
+    path = Path(__file__).parent / (name + ".py")
+
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    return module
 
 """ Main script """
-#Load terrain generation
-terrain_path = Path(bpy.data.filepath).parent / "terrain.py"
-
-terrain_spec = importlib.util.spec_from_file_location(
-    "terrain", terrain_path
-)
-
-terrain = importlib.util.module_from_spec(terrain_spec)
-terrain_spec.loader.exec_module(terrain)
-
-settings = terrain.DEFAULT_SETTINGS.copy()
-terrain.validate_settings(settings)
-
-if bpy.context.mode != "OBJECT":
-    raise RuntimeError("Switch to Object Mode before generating terrain")
-
-#Reuse the planet mesh
-planet = bpy.data.objects.get("Planet")
-
-if planet is None:
-    bpy.ops.mesh.primitive_ico_sphere_add(
-        subdivisions=7,
-        radius=settings["radius"],
-        location=(0, 0, 0)
+def main():
+    #Load terrain generation
+    terrain_path = Path(bpy.data.filepath).parent / "terrain.py"
+    
+    terrain_spec = importlib.util.spec_from_file_location(
+        "terrain", terrain_path
     )
+    
+    terrain = importlib.util.module_from_spec(terrain_spec)
+    terrain_spec.loader.exec_module(terrain)
 
-    planet = bpy.context.active_object
-    planet.name = "Planet"
-
-elif bpy.context.scene.objects.get("Planet") is None:
-    raise ValueError("Planet belongs to another scene")
-
-terrain_data = terrain.regenerate_planet(
-    planet,
-    settings
-)
-
-bpy.app.driver_namespace["planet_terrain_data"] = terrain_data
-
-# Draw UI grid only once
-#TODO: can this section be improved?
-old_handler = bpy.app.driver_namespace.pop(_CALLBACK_STR, None)
-if old_handler is not None:
-    bpy.types.SpaceView3D.draw_handler_remove(old_handler, "WINDOW")
-
-# Add UI grid drawer function callback, but only once
-if (not bpy.app.background) and (_DRAW_CALLBACK is None):
-    DRAW_CALLBACK = bpy.types.SpaceView3D.draw_handler_add(
-        draw_volume_boundaries, 
-        (), 
-        "WINDOW", 
-        "POST_VIEW",
+    particles = load_module("particles")
+    
+    settings = terrain.DEFAULT_SETTINGS.copy()
+    terrain.validate_settings(settings)
+    
+    if bpy.context.mode != "OBJECT":
+        raise RuntimeError("Switch to Object Mode before generating terrain")
+    
+    #Reuse the planet mesh
+    planet = bpy.data.objects.get("Planet")
+    
+    if planet is None:
+        bpy.ops.mesh.primitive_ico_sphere_add(
+            subdivisions=7,
+            radius=settings["radius"],
+            location=(0, 0, 0)
+        )
+    
+        planet = bpy.context.active_object
+        planet.name = "Planet"
+    
+    elif bpy.context.scene.objects.get("Planet") is None:
+        raise ValueError("Planet belongs to another scene")
+    
+    terrain_data = terrain.regenerate_planet(
+        planet,
+        settings
     )
+    
+    bpy.app.driver_namespace["planet_terrain_data"] = terrain_data
+    
+    # Draw UI grid only once
+    #TODO: can this section be improved?
+    old_handler = bpy.app.driver_namespace.pop(_CALLBACK_STR, None)
+    if old_handler is not None:
+        bpy.types.SpaceView3D.draw_handler_remove(old_handler, "WINDOW")
+    
+    # Add UI grid drawer function callback, but only once
+    if (not bpy.app.background) and (_DRAW_CALLBACK is None):
+        DRAW_CALLBACK = bpy.types.SpaceView3D.draw_handler_add(
+            draw_volume_boundaries, 
+            (), 
+            "WINDOW", 
+            "POST_VIEW",
+        )
+    
+        # This is for the driver script in the `.blend` file
+        #TODO: This should be automatic, not manually called by the user
+        bpy.app.driver_namespace[_CALLBACK_STR] = DRAW_CALLBACK
+    
+        # Run drawer script
+        for window in bpy.context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type == "VIEW_3D":
+                    area.tag_redraw()
 
-    # This is for the driver script in the `.blend` file
-    #TODO: This should be automatic, not manually called by the user
-    bpy.app.driver_namespace[_CALLBACK_STR] = DRAW_CALLBACK
+    particles.generate_particles()
 
-    # Run drawer script
-    for window in bpy.context.window_manager.windows:
-        for area in window.screen.areas:
-            if area.type == "VIEW_3D":
-                area.tag_redraw()
+if __name__ == "__main__":
+    main()
